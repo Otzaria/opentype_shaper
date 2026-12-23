@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opentype_shaper/opentype_shaper.dart';
+import 'package:opentype_shaper/src/shaper_font.dart' show retainedScratchBytes;
 
 import 'shaping_test.dart' show readTestFont;
 
@@ -27,19 +28,28 @@ void main() {
         final large = 'שָׁלוֹם עוֹלָם ' * 7000;
 
         final short = font.shape('שלום', rtl: true, script: 'hebr');
-        final shortScratch = font.retainedScratchBytes;
+        final shortScratch = retainedScratchBytes(font);
         expect(shortScratch, greaterThan(0));
 
         final first = font.shape(large, rtl: true, script: 'hebr');
         expect(first.glyphCount, greaterThan(large.length ~/ 2));
-        expect(font.retainedScratchBytes, lessThanOrEqualTo(_maxRetainedBytes));
+        expect(
+          retainedScratchBytes(font),
+          lessThanOrEqualTo(_maxRetainedBytes),
+        );
 
         final shortAgain = font.shape('עולם', rtl: true, script: 'hebr');
         expect(shortAgain.glyphCount, 4);
-        expect(font.retainedScratchBytes, lessThanOrEqualTo(_maxRetainedBytes));
+        expect(
+          retainedScratchBytes(font),
+          lessThanOrEqualTo(_maxRetainedBytes),
+        );
 
         final second = font.shape(large, rtl: true, script: 'hebr');
-        expect(font.retainedScratchBytes, lessThanOrEqualTo(_maxRetainedBytes));
+        expect(
+          retainedScratchBytes(font),
+          lessThanOrEqualTo(_maxRetainedBytes),
+        );
         expect(second.records, orderedEquals(first.records));
         expect(
           font.shape('שלום', rtl: true, script: 'hebr').records,
@@ -49,21 +59,21 @@ void main() {
 
       test('short words keep reusing one small buffer', () {
         font.shape('שלום', rtl: true, script: 'hebr');
-        final scratch = font.retainedScratchBytes;
+        final scratch = retainedScratchBytes(font);
         for (final word in ['עולם', 'שָׁלוֹם', 'בְּרֵאשִׁית', 'a', 'אדם']) {
           font.shape(word, rtl: true, script: 'hebr');
-          expect(font.retainedScratchBytes, scratch);
+          expect(retainedScratchBytes(font), scratch);
         }
       });
 
       test('a run of 4096 units keeps its buffers for the next one', () {
         final text = 'א' * 4096;
         font.shape(text, rtl: true, script: 'hebr');
-        final scratch = font.retainedScratchBytes;
+        final scratch = retainedScratchBytes(font);
         expect(scratch, greaterThan(0));
         expect(scratch, lessThanOrEqualTo(_maxRetainedBytes));
         font.shape('ב' * 4096, rtl: true, script: 'hebr');
-        expect(font.retainedScratchBytes, scratch);
+        expect(retainedScratchBytes(font), scratch);
       });
 
       test('a large run that fails still frees its scratch', () {
@@ -79,7 +89,7 @@ void main() {
           throwsA(isA<ShaperException>()),
         );
         expect(
-          attached.retainedScratchBytes,
+          retainedScratchBytes(attached),
           lessThanOrEqualTo(_maxRetainedBytes),
         );
       });
