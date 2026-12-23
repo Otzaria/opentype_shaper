@@ -81,9 +81,13 @@ Uint8List subsetFontForPdf(
   if ((glyf == null) != (loca == null)) {
     throw const FormatException('The TrueType outline tables are incomplete.');
   }
+  if (glyf == null && !kept.containsKey('CFF ') && !kept.containsKey('CFF2')) {
+    throw const FormatException('The font has no glyph outlines.');
+  }
   if (glyf != null && loca != null) {
     final head = ByteData.sublistView(kept['head']!);
     final numGlyphs = ByteData.sublistView(kept['maxp']!).getUint16(4);
+    _checkMetrics(kept['hmtx']!, kept['hhea']!, numGlyphs);
     final longOffsets = head.getInt16(50) == 1;
     final (newGlyf, newLoca, newLong, keep) = _subsetGlyf(
       glyf,
@@ -156,6 +160,18 @@ Map<String, _TableRecord> _readDirectory(ByteData data, int faceIndex) {
     tables[tag] = _TableRecord(offset, length);
   }
   return tables;
+}
+
+/// `hmtx` holds `numberOfHMetrics` long records, then one short record for
+/// every remaining glyph. Extra bytes after them are padding and allowed.
+void _checkMetrics(Uint8List hmtx, Uint8List hhea, int numGlyphs) {
+  final longCount = ByteData.sublistView(hhea).getUint16(34);
+  if (longCount < 1 || longCount > numGlyphs) {
+    throw const FormatException('The hhea metric count does not match maxp.');
+  }
+  if (hmtx.length < longCount * 4 + (numGlyphs - longCount) * 2) {
+    throw const FormatException('The hmtx table is shorter than maxp says.');
+  }
 }
 
 /// Zero advances for dropped glyphs compress to nothing; the PDF declares the
